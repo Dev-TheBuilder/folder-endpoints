@@ -1,0 +1,137 @@
+// use prisma-8
+// Printed from prisma/schema.prisma by `prisma contract print`.
+
+namespace public {
+  model User {
+    id              String                       @id @onCreate(uuid())
+    name            String
+    email           String
+    passwordHash    String                       @map("password_hash")
+    createdAt       DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    activities      ActivityLog[]
+    memberships     WorkspaceMember[]
+    ownedWorkspaces Workspace[]
+    uploadedFiles   FileVersion[]
+
+    @@index([email], map: "users_email_key", unique: true)
+    @@map("users")
+  }
+
+  model Workspace {
+    id           String                       @id @onCreate(uuid())
+    name         String
+    ownerId      String                       @map("owner_id")
+    createdAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    activities   ActivityLog[]
+    members      WorkspaceMember[]
+    repositories Repository[]
+    owner        User                         @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@map("workspaces")
+  }
+
+  model ActivityLog {
+    id          String                       @id @onCreate(uuid())
+    workspaceId String                       @map("workspace_id")
+    actorId     String                       @map("actor_id")
+    actionType  pg.enum(ActivityAction)      @map("action_type")
+    targetType  String                       @map("target_type")
+    targetId    String                       @map("target_id")
+    details     Json(storage: jsonb)?
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    workspace   Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    actor       User                         @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+    @@map("activity_logs")
+  }
+
+  model FileVersion {
+    id             String                       @id @onCreate(uuid())
+    fileId         String                       @map("file_id")
+    versionNumber  Int                          @map("version_number")
+    storageKey     String                       @map("storage_key")
+    mimeType       String                       @map("mime_type")
+    sizeBytes      BigInt                       @map("size_bytes")
+    changeNote     String?                      @map("change_note")
+    uploadedById   String                       @map("uploaded_by")
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    file           File                         @relation(name: "FileVersion_file", fields: [fileId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "file_versions_file_id_version_number_key")
+    uploader       User                         @relation(fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+    currentForFile File?                        @relation(name: "File_currentVersion")
+
+    @@index([fileId, versionNumber], map: "file_versions_file_id_version_number_key", unique: true)
+    @@map("file_versions")
+  }
+
+  model Repository {
+    id          String                       @id @onCreate(uuid())
+    workspaceId String                       @map("workspace_id")
+    name        String
+    description String?
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    files       File[]
+    folders     Folder[]
+    workspace   Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@map("repositories")
+  }
+
+  model Folder {
+    id             String                       @id @onCreate(uuid())
+    repositoryId   String                       @map("repository_id")
+    parentFolderId String?                      @map("parent_folder_id")
+    name           String
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    files          File[]
+    repository     Repository                   @relation(fields: [repositoryId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    parentFolder   Folder?                      @relation(name: "Folder_parentFolder", fields: [parentFolderId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    subFolders     Folder[]                     @relation(name: "Folder_parentFolder")
+
+    @@map("folders")
+  }
+
+  model File {
+    id               String                       @id @onCreate(uuid())
+    repositoryId     String                       @map("repository_id")
+    folderId         String?                      @map("folder_id")
+    name             String
+    currentVersionId String?                      @map("current_version_id")
+    isDeleted        Boolean                      @default(false) @map("is_deleted")
+    updatedAt        DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    repository       Repository                   @relation(fields: [repositoryId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    folder           Folder?                      @relation(fields: [folderId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+    currentVersion   FileVersion?                 @relation(name: "File_currentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    versions         FileVersion[]                @relation(name: "FileVersion_file")
+
+    @@index([currentVersionId], map: "files_current_version_id_key", unique: true)
+    @@map("files")
+  }
+
+  model WorkspaceMember {
+    workspaceId String                       @map("workspace_id")
+    userId      String                       @map("user_id")
+    role        pg.enum(WorkspaceRole)       @default("VIEWER")
+    joinedAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("joined_at")
+    workspace   Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    user        User                         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@id([workspaceId, userId])
+    @@map("workspace_members")
+  }
+
+  native_enum WorkspaceRole {
+    OWNER = "OWNER"
+    EDITOR = "EDITOR"
+    VIEWER = "VIEWER"
+  }
+
+  native_enum ActivityAction {
+    UPLOAD = "UPLOAD"
+    UPDATE = "UPDATE"
+    RESTORE = "RESTORE"
+    DELETE = "DELETE"
+    MEMBER_ADD = "MEMBER_ADD"
+    MEMBER_REMOVE = "MEMBER_REMOVE"
+    ROLE_CHANGE = "ROLE_CHANGE"
+  }
+}

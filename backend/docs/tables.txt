@@ -1,0 +1,15 @@
+users — Stores registered user accounts (id, name, email, password_hash, created_at).
+
+workspaces — Stores shared team spaces (id, name, owner_id, created_at).
+
+workspace_members — Maps users to workspaces and assigns their permissions (workspace_id, user_id, role [Owner/Editor/Viewer], joined_at).
+
+repositories — Stores projects inside a workspace (id, workspace_id, name, description, created_at).
+
+folders — Organizes files into directories and nested subdirectories (id, repository_id, parent_folder_id, name, created_at).
+
+files — Represents the logical document and tracks its latest version (id, repository_id, folder_id, name, current_version_id, is_deleted, updated_at).
+
+file_versions — Stores every immutable upload or restore (id, file_id, version_number, storage_key, mime_type, size_bytes, change_note, uploaded_by, created_at).
+
+activity_logs — Tracks audit history for uploads, restores, deletions, and member/role changes (id, workspace_id, actor_id, action_type, target_type, target_id, details, created_at).

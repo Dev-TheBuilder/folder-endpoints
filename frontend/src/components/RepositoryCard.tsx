@@ -1,0 +1,28 @@
+
+type RepositoryCardProps = {
+  name: string;
+  description: string;
+  fileCount: number;
+};
+
+export default function RepositoryCard({
+  name,
+  description,
+  fileCount,
+}: RepositoryCardProps) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 className="text-2xl font-bold text-black">
+        {name}
+      </h2>
+
+      <p className="mt-4 text-lg text-slate-500">
+        {description}
+      </p>
+
+      <span className="mt-5 inline-block rounded-full bg-blue-100 px-4 py-2 text-blue-700">
+        {fileCount} files
+      </span>
+    </div>
+  );
+}

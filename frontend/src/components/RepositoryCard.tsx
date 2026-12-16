@@ -1,16 +1,20 @@
 
+import { Link } from "react-router-dom";
+
 type RepositoryCardProps = {
   name: string;
   description: string;
   fileCount: number;
+  path?: string;
 };
 
 export default function RepositoryCard({
   name,
   description,
   fileCount,
+  path,
 }: RepositoryCardProps) {
-  return (
+  const card = (
     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="text-2xl font-bold text-black">
         {name}
@@ -25,4 +29,13 @@ export default function RepositoryCard({
       </span>
     </div>
   );
+
+  return path ? (
+    <Link to={path} className="block rounded-2xl hover:shadow-md">
+      {card}
+    </Link>
+  ) : (
+    card
+  );
 }
+

@@ -7,6 +7,7 @@ const repositories = [
     name: "Workshop",
     description: "Workshop materials and project files.",
     fileCount: 12,
+    path: "/repositories/workshop",
   },
   {
     name: "Club Handbook",
@@ -54,6 +55,7 @@ export default function HomePage() {
               name={repo.name}
               description={repo.description}
               fileCount={repo.fileCount}
+              path={repo.path}
             />
           ))}
         </div>
@@ -65,4 +67,3 @@ export default function HomePage() {
     </main>
   );
 }
-

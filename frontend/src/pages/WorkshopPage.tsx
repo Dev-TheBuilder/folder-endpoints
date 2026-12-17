@@ -51,8 +51,17 @@ export default function WorkshopPage() {
               className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
             >
               <h2 className="font-semibold text-slate-900">
-                {file.name}
-              </h2>
+                {file.name === "Event Proposal.txt" ? (
+                    <Link
+                        to="/repositories/workshop/files/event-proposal"
+                        className="text-blue-700 hover:underline"
+                    >
+                        {file.name}
+                    </Link>
+                  ) : (
+                    file.name
+                  )}
+                </h2>
 
               <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-700">
                 v{file.version}

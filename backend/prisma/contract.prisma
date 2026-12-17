@@ -13,6 +13,7 @@ namespace public {
     ownedWorkspaces Workspace[]
     uploadedFiles   FileVersion[]
     sessions        Session[]
+    sentInvitations Invitation[]
 
     @@index([email], map: "users_email_key", unique: true)
     @@map("users")
@@ -43,6 +44,7 @@ namespace public {
     members      WorkspaceMember[]
     repositories Repository[]
     owner        User                         @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    invitations Invitation[]
 
     @@map("workspaces")
   }
@@ -123,6 +125,27 @@ namespace public {
     @@index([currentVersionId], map: "files_current_version_id_key", unique: true)
     @@map("files")
   }
+
+  model Invitation {
+  id          String                       @id @onCreate(uuid())
+  workspaceId String                       @map("workspace_id")
+  email       String
+  role        pg.enum(WorkspaceRole)
+  tokenHash   String                       @map("token_hash")
+  inviterId   String                       @map("inviter_id")
+  createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+  expiresAt   DateTime(storage: timestamp) @map("expires_at")
+  acceptedAt  DateTime(storage: timestamp)? @map("accepted_at")
+  revokedAt   DateTime(storage: timestamp)? @map("revoked_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  inviter   User      @relation(fields: [inviterId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+  @@index([tokenHash], map: "invitations_token_hash_key", unique: true)
+  @@index([workspaceId, email], map: "invitations_workspace_id_email_idx")
+  @@index([inviterId], map: "invitations_inviter_id_idx")
+  @@map("invitations")
+}
 
   model WorkspaceMember {
     workspaceId String                       @map("workspace_id")

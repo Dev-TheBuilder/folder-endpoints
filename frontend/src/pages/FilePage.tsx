@@ -1,9 +1,11 @@
+
 import { Link } from "react-router-dom";
 import { files } from "./WorkshopPage";
+import VersionHistory from "../components/VersionHistory";
 
 const FILE_PATH = "/repositories/workshop/files/event-proposal";
 
-const content = "This is just some sample content :)"
+const content = "This is just some sample content :)";
 
 export default function FilePage() {
   const file = files.find((f) => f.path === FILE_PATH);
@@ -29,6 +31,8 @@ export default function FilePage() {
       <pre className="mt-8 max-w-3xl whitespace-pre-wrap rounded-xl border border-slate-200 bg-white p-6 font-mono text-sm leading-relaxed text-slate-800 shadow-sm">
         {content}
       </pre>
+
+      <VersionHistory />
     </main>
   );
 }

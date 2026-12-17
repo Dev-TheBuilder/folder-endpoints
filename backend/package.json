@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "test:membership": "tsx --test tests/membership.test.ts",
     "contract:emit": "prisma contract emit",
     "dev": "tsx watch src/index.ts"
   },

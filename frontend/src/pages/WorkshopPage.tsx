@@ -2,9 +2,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-const files = [
+type WorkshopFile = {
+  name: string;
+  version: number;
+  path?: string;
+};
+
+export const files: WorkshopFile[] = [
   {
     name: "Event Proposal.txt",
+    path: "/repositories/workshop/files/event-proposal",
     version: 2,
   },
   {
@@ -45,29 +52,35 @@ export default function WorkshopPage() {
 
       {filteredFiles.length > 0 ? (
         <div className="space-y-4">
-          {filteredFiles.map((file) => (
-            <div
-              key={file.name}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <h2 className="font-semibold text-slate-900">
-                {file.name === "Event Proposal.txt" ? (
-                    <Link
-                        to="/repositories/workshop/files/event-proposal"
-                        className="text-blue-700 hover:underline"
-                    >
-                        {file.name}
-                    </Link>
-                  ) : (
-                    file.name
-                  )}
+          {filteredFiles.map((file) => {
+            const content = (
+              <>
+                <h2 className="font-semibold text-slate-900">
+                  {file.name}
                 </h2>
 
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-700">
-                v{file.version}
-              </span>
-            </div>
-          ))}
+                <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-700">
+                  v{file.version}
+                </span>
+              </>
+            );
+            const className =
+              "flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
+
+            return file.path ? (
+              <Link
+                key={file.name}
+                to={file.path}
+                className={`${className} transition hover:border-blue-400 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+              >
+                {content}
+              </Link>
+            ) : (
+              <div key={file.name} className={className}>
+                {content}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="text-lg text-slate-500">

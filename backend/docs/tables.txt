@@ -1,5 +1,7 @@
 users — Stores registered user accounts (id, name, email, password_hash, created_at).
 
+sessions — Stores persistent authentication sessions with hashed session tokens, expiration and revocation information (id, user_id, token_hash, created_at, expires_at, revoked_at).
+
 workspaces — Stores shared team spaces (id, name, owner_id, created_at).
 
 workspace_members — Maps users to workspaces and assigns their permissions (workspace_id, user_id, role [Owner/Editor/Viewer], joined_at).

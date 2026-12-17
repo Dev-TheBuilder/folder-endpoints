@@ -7,19 +7,40 @@ const options = {
   maxmem: 256 * 1024 * 1024,
 };
 
-function scryptAsync(
+const MAX_CONCURRENT_HASHES = 2;
+
+let activeHashes = 0;
+
+export class PasswordHashBusyError extends Error {
+  constructor() {
+    super("Authentication service is busy. Please try again.");
+    this.name = "PasswordHashBusyError";
+  }
+}
+
+async function scryptAsync(
   password: string,
   salt: string
 ): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(password, salt, 64, options, (error, derivedKey) => {
-      if (error) {
-        reject(error);
-      } else {
-        resolve(derivedKey);
-      }
+  if (activeHashes >= MAX_CONCURRENT_HASHES) {
+    throw new PasswordHashBusyError();
+  }
+
+  activeHashes++;
+
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      scrypt(password, salt, 64, options, (error, derivedKey) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(derivedKey);
+        }
+      });
     });
-  });
+  } finally {
+    activeHashes--;
+  }
 }
 
 export async function hashPassword(
@@ -44,9 +65,12 @@ export async function verifyPassword(
 
   const [salt, hash] = parts;
 
-  if (!salt || !hash ||
-      !/^[a-f0-9]{32}$/.test(salt) ||
-      !/^[a-f0-9]{128}$/.test(hash)) {
+  if (
+    !salt ||
+    !hash ||
+    !/^[a-f0-9]{32}$/.test(salt) ||
+    !/^[a-f0-9]{128}$/.test(hash)
+  ) {
     return false;
   }
 

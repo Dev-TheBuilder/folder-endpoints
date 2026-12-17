@@ -4,6 +4,10 @@ import type {
   NextFunction,
 } from "express";
 
+import {
+  PasswordHashBusyError,
+} from "../utils/password.js";
+
 export function errorHandler(
   error: unknown,
   _req: Request,
@@ -12,6 +16,15 @@ export function errorHandler(
 ): void {
   if (res.headersSent) {
     next(error);
+    return;
+  }
+
+  if (error instanceof PasswordHashBusyError) {
+    res.set("Retry-After", "1");
+
+    res.status(503).json({
+      message: "Authentication service is busy. Please try again.",
+    });
     return;
   }
 

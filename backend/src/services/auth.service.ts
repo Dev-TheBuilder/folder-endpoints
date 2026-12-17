@@ -61,7 +61,8 @@ export class InvalidCredentialsError extends Error {
     this.name = "InvalidCredentialsError";
   }
 }
-
+const DUMMY_PASSWORD_HASH =
+  "0".repeat(32) + ":" + "0".repeat(128);
 export async function loginUser(input: LoginInput) {
   const { email, password } = input;
 
@@ -69,19 +70,17 @@ export async function loginUser(input: LoginInput) {
     .where({ email })
     .first();
 
-  if (!user) {
-    throw new InvalidCredentialsError();
-  }
+  const passwordHash =
+  user?.passwordHash ?? DUMMY_PASSWORD_HASH;
 
-  const isPasswordValid = await verifyPassword(
-    password,
-    user.passwordHash
-  );
+const isPasswordValid = await verifyPassword(
+  password,
+  passwordHash
+);
 
-  if (!isPasswordValid) {
-    throw new InvalidCredentialsError();
-  }
-
+if (!user || !isPasswordValid) {
+  throw new InvalidCredentialsError();
+}
   return {
     id: user.id,
     name: user.name,

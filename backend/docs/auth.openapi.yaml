@@ -1,0 +1,411 @@
+openapi: 3.0.3
+
+info:
+  title: DocStack Authentication API
+  version: 1.0.0
+  description: |
+    Authentication and persistent session management for DocStack.
+    Authentication uses server-side PostgreSQL sessions and HttpOnly cookies.
+    State-changing requests must include the configured frontend Origin.
+    Concurrent password hashing is bounded to protect server resources.
+    Request rate limiting is deferred to Phase 2.
+
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local development server
+
+tags:
+  - name: Authentication
+    description: User registration, login, session verification and logout
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new user
+      operationId: registerUser
+      security: []
+      description: |
+        Creates a new user account.
+        Email addresses are trimmed and normalized to lowercase.
+        Passwords are hashed using scrypt with a random salt.
+        Registration does not automatically create a login session.
+        Password hashing is limited to two concurrent operations per backend process.
+        Requests exceeding available hashing capacity receive 503 Service Unavailable.
+      parameters:
+        - $ref: '#/components/parameters/OriginHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Email is already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Email is already registered
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Log in to an existing account
+      operationId: loginUser
+      security: []
+      description: |
+        Verifies user credentials and creates a persistent session.
+        The original session token is sent through an HttpOnly cookie.
+        Only its SHA-256 hash is stored in PostgreSQL.
+        Sessions expire after seven days.
+        Cookies use SameSite=Lax and Secure in production.
+        Dummy password verification reduces timing differences for unknown email addresses.
+        Password verification shares the two-operation concurrency limit with registration.
+        Requests exceeding available hashing capacity receive 503 Service Unavailable.
+      parameters:
+        - $ref: '#/components/parameters/OriginHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Login successful
+          headers:
+            Set-Cookie:
+              description: |
+                Sets the docstack_session authentication cookie.
+                Includes HttpOnly, SameSite=Lax, Path=/ and Expires.
+                Includes Secure in production.
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Invalid email or password
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /auth/me:
+    get:
+      tags:
+        - Authentication
+      summary: Retrieve the currently authenticated user
+      operationId: getCurrentUser
+      description: |
+        Validates the session cookie using requireAuth middleware.
+        Returns the authenticated user's public account details.
+        Missing, invalid, expired or revoked sessions are rejected.
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Authenticated user details
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Log out the current user
+      operationId: logoutUser
+      description: |
+        Requires a valid authentication session.
+        Revokes the current session in PostgreSQL and clears the cookie.
+        A revoked session token cannot be reused.
+        Other independent sessions remain unaffected.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OriginHeader'
+      responses:
+        '204':
+          description: Logout successful. No response body.
+          headers:
+            Set-Cookie:
+              description: Clears the docstack_session cookie
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: docstack_session
+      description: |
+        Persistent session token stored in an HttpOnly cookie.
+        Browser requests must include credentials.
+        The token must not be exposed in frontend JavaScript or logs.
+
+  parameters:
+    OriginHeader:
+      name: Origin
+      in: header
+      required: true
+      description: |
+        Must exactly match the backend FRONTEND_ORIGIN configuration.
+        Browsers supply this header automatically for applicable requests.
+        Postman and other manual API clients must provide it explicitly.
+      schema:
+        type: string
+        example: http://localhost:5173
+
+  schemas:
+    RegisterInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Display name, trimmed before validation
+          example: Test User
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Trimmed and normalized to lowercase
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          minLength: 15
+          maxLength: 128
+          writeOnly: true
+          example: ExamplePassword123!
+
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Trimmed and normalized to lowercase
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 128
+          writeOnly: true
+          example: ExamplePassword123!
+
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-42d3-a456-426614174000
+        name:
+          type: string
+          example: Test User
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T10:00:00.000Z'
+
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+
+    ValidationError:
+      type: object
+      required:
+        - message
+        - errors
+      properties:
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - field
+              - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request data or malformed JSON
+      content:
+        application/json:
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/ValidationError'
+              - $ref: '#/components/schemas/Error'
+          examples:
+            registrationValidationError:
+              value:
+                message: Invalid registration data
+                errors:
+                  - field: email
+                    message: Invalid email address
+            loginValidationError:
+              value:
+                message: Invalid login data
+                errors:
+                  - field: email
+                    message: Invalid email address
+            malformedJson:
+              value:
+                message: Invalid JSON body
+
+    Unauthorized:
+      description: Missing, invalid, expired or revoked session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            missingCookie:
+              value:
+                message: Authentication required
+            invalidSession:
+              value:
+                message: Invalid or expired session
+
+    Forbidden:
+      description: Request rejected by CSRF origin validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Request origin not allowed
+
+    PayloadTooLarge:
+      description: Request body exceeds the configured size limit
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Request body is too large
+
+    ServiceUnavailable:
+      description: |
+        Concurrent password-hashing capacity is temporarily exhausted.
+        Registration and login share a maximum of two simultaneous
+        password-hashing operations per backend process.
+        Excess operations are rejected without entering a waiting queue.
+        The client may retry after the suggested waiting period.
+      headers:
+        Retry-After:
+          description: Suggested waiting time in seconds before retrying
+          schema:
+            type: integer
+            example: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Authentication service is busy. Please try again.
+
+    InternalServerError:
+      description: Unexpected backend error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Internal server error

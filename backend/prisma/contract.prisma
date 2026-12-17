@@ -12,9 +12,26 @@ namespace public {
     memberships     WorkspaceMember[]
     ownedWorkspaces Workspace[]
     uploadedFiles   FileVersion[]
+    sessions        Session[]
 
     @@index([email], map: "users_email_key", unique: true)
     @@map("users")
+  }
+
+    model Session {
+    id        String                       @id @onCreate(uuid())
+    userId    String                       @map("user_id")
+    tokenHash String                       @map("token_hash")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    expiresAt DateTime(storage: timestamp) @map("expires_at")
+    revokedAt DateTime(storage: timestamp)? @map("revoked_at")
+
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([tokenHash], map: "sessions_token_hash_key", unique: true)
+    @@index([userId], map: "sessions_user_id_idx")
+    @@index([expiresAt], map: "sessions_expires_at_idx")
+    @@map("sessions")
   }
 
   model Workspace {

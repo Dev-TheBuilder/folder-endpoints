@@ -1,0 +1,32 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import authRoutes from "./routes/auth.routes.js";
+import { errorHandler } from "./middleware/error.middleware.js";
+import { csrfProtection } from "./middleware/csrf.middleware.js";
+
+const app = express();
+
+const frontendOrigin = process.env.FRONTEND_ORIGIN;
+
+if (!frontendOrigin) {
+  throw new Error("FRONTEND_ORIGIN is not configured");
+}
+
+app.use(cors({
+  origin: frontendOrigin,
+  credentials: true,
+}));
+
+app.use(express.json());
+app.use(csrfProtection);
+
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.use("/api/v1/auth", authRoutes);
+
+app.use(errorHandler);
+
+export default app;

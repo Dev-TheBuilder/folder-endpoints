@@ -1,41 +1,55 @@
-
 import { Link } from "react-router-dom";
+import Icon from "./Icon";
 
 type RepositoryCardProps = {
   name: string;
-  description: string;
   fileCount: number;
   path?: string;
+  tone?: "primary" | "secondary";
+};
+
+const tones = {
+  primary: {
+    card: "border-primary-border bg-primary-container",
+    hover: "hover:bg-primary-border/35 focus-visible:ring-primary",
+    icon: "text-primary",
+  },
+  secondary: {
+    card: "border-secondary-border bg-secondary-container",
+    hover: "hover:bg-secondary-border/40 focus-visible:ring-secondary",
+    icon: "text-secondary",
+  },
 };
 
 export default function RepositoryCard({
   name,
-  description,
   fileCount,
   path,
+  tone = "primary",
 }: RepositoryCardProps) {
-  const card = (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-2xl font-bold text-black">
-        {name}
-      </h2>
+  const colors = tones[tone];
+  const base = `flex h-full items-center gap-4 rounded-2xl border px-5 py-4 ${colors.card}`;
 
-      <p className="mt-4 text-lg text-slate-500">
-        {description}
-      </p>
-
-      <span className="mt-5 inline-block rounded-full bg-blue-100 px-4 py-2 text-blue-700">
-        {fileCount} {fileCount === 1 ? "file" : "files"}
+  const content = (
+    <>
+      <Icon name="folder" filled className={`shrink-0 text-[28px] ${colors.icon}`} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-body text-title text-on-surface">{name}</span>
+        <span className="text-label-md text-on-surface-muted">
+          {fileCount} {fileCount === 1 ? "file" : "files"}
+        </span>
       </span>
-    </div>
+    </>
   );
 
   return path ? (
-    <Link to={path} className="block rounded-2xl hover:shadow-md">
-      {card}
+    <Link
+      to={path}
+      className={`${base} transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 ${colors.hover}`}
+    >
+      {content}
     </Link>
   ) : (
-    card
+    <div className={base}>{content}</div>
   );
 }
-

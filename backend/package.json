@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "test:membership": "tsx --test tests/membership.test.ts",
     "test:unit": "tsx --test tests/password.test.ts tests/validation.test.ts",
     "contract:emit": "prisma contract emit",
     "dev": "tsx watch src/index.ts"

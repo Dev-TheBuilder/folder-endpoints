@@ -55,6 +55,10 @@ export const membershipService = {
       const target = await tx.orm.public.WorkspaceMember.where({ workspaceId, userId }).first();
       if (!target) throw new MembershipError(404, "NOT_FOUND", "Member not found");
       if (target.role === "OWNER" || userId === ownerId) throw new MembershipError(403, "OWNER_PROTECTED", "The workspace owner cannot be removed");
+      const user = await tx.orm.public.User.where({ id: userId }).first();
+      if (!user) throw new Error("Membership refers to a missing user");
+      // The workspace lock also serializes invitation creation and acceptance.
+      await tx.orm.public.Invitation.where({ workspaceId, email: user.email.trim().toLowerCase(), acceptedAt: null, revokedAt: null }).updateAll({ revokedAt: new Date() });
       await tx.orm.public.WorkspaceMember.where({ workspaceId, userId }).delete();
       await tx.orm.public.ActivityLog.create({ workspaceId, actorId, actionType: "MEMBER_REMOVE", targetType: "MEMBER", targetId: userId, details: { previousRole: target.role } });
     });

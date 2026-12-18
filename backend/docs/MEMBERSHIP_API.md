@@ -20,6 +20,8 @@ without the required role get `403`, missing members/workspaces get `404`,
 and invalid roles get `400`. Successful role changes and removals write an
 activity record in the same database transaction. Repeating a role that is
 already set returns success without writing a duplicate change record.
+Removing a member also revokes their pending invitations for that workspace;
+an owner may issue a fresh invitation if they wish to add the person again.
 
 The service serializes these membership operations by locking the workspace
 row. Other features that change membership or workspace ownership must use

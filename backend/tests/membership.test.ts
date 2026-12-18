@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -75,8 +75,40 @@ test("membership uses real sessions, workspace-specific roles and transactional 
   const changed = await request(ids.workspace, `/${ids.viewer}`, ids.owner, "PATCH", { role: "EDITOR" });
   assert.equal(changed.status, 200);
   assert.equal((await changed.json() as { role: string }).role, "EDITOR");
+  const pendingToken = randomBytes(32).toString("hex");
+  const pending = await db.orm.public.Invitation.create({
+    workspaceId: ids.workspace, inviterId: ids.owner, email: `${ids.viewer}@test.invalid`, role: "VIEWER",
+    tokenHash: createHash("sha256").update(pendingToken).digest("hex"),
+    expiresAt: new Date(Date.now() + 60_000), acceptedAt: null, revokedAt: null,
+  });
+  const other = await db.orm.public.Invitation.create({
+    workspaceId: ids.otherWorkspace, inviterId: ids.editor, email: `${ids.viewer}@test.invalid`, role: "VIEWER",
+    tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+    expiresAt: new Date(Date.now() + 60_000), acceptedAt: null, revokedAt: null,
+  });
   assert.equal((await request(ids.workspace, `/${ids.viewer}`, ids.owner, "DELETE")).status, 204);
   assert.equal((await request(ids.workspace, "", ids.viewer)).status, 403);
+  assert.ok((await db.orm.public.Invitation.where({ id: pending.id }).first())?.revokedAt);
+  assert.equal((await db.orm.public.Invitation.where({ id: other.id }).first())?.revokedAt, null);
+  const accept = (token: string) => fetch(baseUrl.replace(/\/workspaces$/, "/invitations/accept"), {
+    method: "POST", headers: { Origin: origin, Cookie: cookies[ids.viewer]!, "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  assert.equal((await accept(pendingToken)).status, 409);
+  // A new invitation explicitly issued after removal can still be accepted.
+  const { createInvitation } = await import("../src/services/invitation.service.js");
+  const fresh = await createInvitation(ids.workspace, ids.owner, { email: `${ids.viewer}@test.invalid`, role: "VIEWER" });
+  assert.equal((await accept(fresh.token)).status, 200);
+  assert.equal((await request(ids.workspace, "", ids.viewer)).status, 200);
   const logs = await db.orm.public.ActivityLog.where({ workspaceId: ids.workspace }).all();
   assert.deepEqual(logs.map((log) => log.actionType).sort(), ["MEMBER_REMOVE", "ROLE_CHANGE"]);
+  // Removal and acceptance must be safe regardless of which request takes the lock first.
+  const racing = await createInvitation(ids.workspace, ids.owner, { email: `${ids.viewer}@test.invalid`, role: "EDITOR" });
+  const [removed, accepted] = await Promise.all([
+    request(ids.workspace, `/${ids.viewer}`, ids.owner, "DELETE"),
+    accept(racing.token),
+  ]);
+  assert.equal(removed.status, 204);
+  assert.equal(accepted.status, 409);
+  assert.equal((await request(ids.workspace, "", ids.viewer)).status, 403);
 });

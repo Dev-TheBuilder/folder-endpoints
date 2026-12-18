@@ -16,31 +16,20 @@ export async function createInvitation(
   inviterId: string,
   input: CreateInvitationInput
 ) {
-  const workspace = await db.orm.public.Workspace
-    .where({ id: workspaceId })
-    .first();
-
-  if (!workspace) {
-    throw new WorkspaceNotFoundError("Workspace not found");
-  }
-
-  if (workspace.ownerId !== inviterId) {
-    throw new NotWorkspaceOwnerError("Only the workspace owner can invite members");
-  }
-
   const token = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const expiresAt = new Date(Date.now() + INVITATION_DURATION_MS);
 
-  const invitation = await db.orm.public.Invitation.create({
-    workspaceId,
-    email: input.email,
-    role: input.role,
-    tokenHash,
-    inviterId,
-    expiresAt,
-    acceptedAt: null,
-    revokedAt: null,
+  const { invitation, workspace } = await db.transaction(async (tx) => {
+    // Every membership/invitation write locks the workspace first.
+    const workspace = await tx.orm.public.Workspace.where({ id: workspaceId }).forUpdate().first();
+    if (!workspace) throw new WorkspaceNotFoundError("Workspace not found");
+    if (workspace.ownerId !== inviterId) throw new NotWorkspaceOwnerError("Only the workspace owner can invite members");
+    const invitation = await tx.orm.public.Invitation.create({
+      workspaceId, email: input.email, role: input.role, tokenHash, inviterId,
+      expiresAt, acceptedAt: null, revokedAt: null,
+    });
+    return { invitation, workspace };
   });
 
   return {
@@ -93,40 +82,17 @@ export async function revokeInvitation(
   invitationId: string,
   requesterId: string
 ): Promise<void> {
-  const workspace = await db.orm.public.Workspace
-    .where({ id: workspaceId })
-    .first();
-
-  if (!workspace) {
-    throw new WorkspaceNotFoundError("Workspace not found");
-  }
-
-  if (workspace.ownerId !== requesterId) {
-    throw new NotWorkspaceOwnerError(
-      "Only the workspace owner can revoke invitations"
-    );
-  }
-
-  const invitation = await db.orm.public.Invitation
-    .where({ id: invitationId, workspaceId })
-    .first();
-
-  if (!invitation) {
-    throw new InvitationNotFoundError("Invitation not found");
-  }
-
-  const isPending =
-    invitation.acceptedAt === null &&
-    invitation.revokedAt === null &&
-    new Date(invitation.expiresAt).getTime() > Date.now();
-
-  if (!isPending) {
-    throw new InvitationNotPendingError("Invitation is not pending");
-  }
-
-  await db.orm.public.Invitation
-    .where({ id: invitationId, workspaceId })
-    .updateAll({ revokedAt: new Date() });
+  await db.transaction(async (tx) => {
+    const workspace = await tx.orm.public.Workspace.where({ id: workspaceId }).forUpdate().first();
+    if (!workspace) throw new WorkspaceNotFoundError("Workspace not found");
+    if (workspace.ownerId !== requesterId) throw new NotWorkspaceOwnerError("Only the workspace owner can revoke invitations");
+    const invitation = await tx.orm.public.Invitation.where({ id: invitationId, workspaceId }).forUpdate().first();
+    if (!invitation) throw new InvitationNotFoundError("Invitation not found");
+    if (invitation.acceptedAt !== null || invitation.revokedAt !== null || new Date(invitation.expiresAt).getTime() <= Date.now()) {
+      throw new InvitationNotPendingError("Invitation is not pending");
+    }
+    await tx.orm.public.Invitation.where({ id: invitationId, workspaceId }).updateAll({ revokedAt: new Date() });
+  });
 }
 
 export async function acceptInvitation(
@@ -137,10 +103,12 @@ export async function acceptInvitation(
   const tokenHash = createHash("sha256").update(token).digest("hex");
 
   return db.transaction(async (tx) => {
-    const invitation = await tx.orm.public.Invitation
-      .where({ tokenHash })
-      .forUpdate()
-      .first();
+    // Look up the workspace without locking, then lock workspace before invitation.
+    const initial = await tx.orm.public.Invitation.where({ tokenHash }).first();
+    if (!initial) throw new InvitationNotFoundError("Invitation not found");
+    const workspace = await tx.orm.public.Workspace.where({ id: initial.workspaceId }).forUpdate().first();
+    if (!workspace) throw new InvitationNotFoundError("Invitation not found");
+    const invitation = await tx.orm.public.Invitation.where({ tokenHash, workspaceId: workspace.id }).forUpdate().first();
 
     if (!invitation) {
       throw new InvitationNotFoundError("Invitation not found");

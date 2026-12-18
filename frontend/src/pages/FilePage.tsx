@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { files } from "./WorkshopPage";
+import { files } from "../data/workshop";
 import VersionHistory, {
   versions,
 } from "../components/VersionHistory";

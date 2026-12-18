@@ -1,69 +1,132 @@
-
-import { useState } from "react";
+import { Link } from "react-router-dom";
+import AppLayout from "../components/AppLayout";
+import DocumentStack from "../components/DocumentStack";
+import Icon from "../components/Icon";
 import RepositoryCard from "../components/RepositoryCard";
+import VersionBadge from "../components/VersionBadge";
+import {
+  currentUser,
+  featuredDocument,
+  recentActivity,
+  repositories,
+  type Activity,
+} from "../data/dashboard";
 
-const repositories = [
-  {
-    name: "Workshop",
-    description: "Workshop materials and project files.",
-    fileCount: 12,
-    path: "/repositories/workshop",
-  },
-  {
-    name: "Club Handbook",
-    description: "Club guidelines and documentation.",
-    fileCount: 8,
-  },
-  {
-    name: "Design Resources",
-    description: "UI assets and design references.",
-    fileCount: 16,
-  },
-  {
-    name: "Meeting Notes",
-    description: "Team meeting notes and decisions.",
-    fileCount: 5,
-  },
-];
+const TOP_REPOSITORY_COUNT = 3;
 
 export default function HomePage() {
-  const [searchTerm, setSearchTerm] = useState("");
+  return (
+    <AppLayout>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-8 md:px-8">
+        <section
+          aria-labelledby="welcome-heading"
+          className="grid grid-cols-1 items-center gap-8 md:grid-cols-12"
+        >
+          <div className="flex flex-col items-start gap-6 md:col-span-7">
+            <h1
+              id="welcome-heading"
+              className="font-display text-display-mobile text-on-canvas md:text-display"
+            >
+              Welcome back,
+              <br />
+              <span className="text-primary">{currentUser.name}</span>
+            </h1>
 
-  const filteredRepositories = repositories.filter((repo) =>
-    repo.name.toLowerCase().includes(searchTerm.toLowerCase())
+            <div className="flex flex-col items-start gap-3">
+              <span className="text-label-md text-on-surface-muted">Featured document</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <Icon name="description" filled className="text-[24px] text-on-canvas" />
+                <span className="font-display text-headline text-on-canvas">
+                  {featuredDocument.name}
+                </span>
+                <VersionBadge version={featuredDocument.version} />
+              </div>
+
+              {featuredDocument.path && (
+                <Link
+                  to={featuredDocument.path}
+                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-label text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                >
+                  Open document →
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="hidden justify-center sm:flex md:col-span-5 md:justify-end">
+            <DocumentStack />
+          </div>
+        </section>
+
+        <section aria-labelledby="top-repos-heading" className="flex flex-col gap-4">
+          <h2 id="top-repos-heading" className="font-display text-headline text-on-canvas">
+            Top repositories
+          </h2>
+          <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-3">
+            {repositories.slice(0, TOP_REPOSITORY_COUNT).map((repo, index) => (
+              <RepositoryCard
+                key={repo.name}
+                name={repo.name}
+                fileCount={repo.fileCount}
+                path={repo.path}
+                tone={index % 2 === 0 ? "primary" : "secondary"}
+              />
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="recent-activity-heading" className="flex flex-col gap-3">
+          <h2 id="recent-activity-heading" className="font-display text-headline text-on-canvas">
+            Recent activity
+          </h2>
+
+          {recentActivity.length > 0 ? (
+            <ul className="divide-y divide-outline border-y border-outline">
+              {recentActivity.map((activity) => (
+                <li key={activity.id}>
+                  <ActivityRow activity={activity} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-body text-on-surface-muted">No recent activity yet.</p>
+          )}
+        </section>
+      </main>
+    </AppLayout>
+  );
+}
+
+function ActivityRow({ activity }: { activity: Activity }) {
+  const content = (
+    <>
+      <div className="col-span-12 flex min-w-0 items-center gap-3 sm:col-span-5">
+        <Icon
+          name={activity.kind === "pdf" ? "picture_as_pdf" : "description"}
+          filled={activity.kind !== "pdf"}
+          className="shrink-0 text-[22px] text-on-surface-muted"
+        />
+        <span className="truncate text-body-lg text-on-canvas">{activity.fileName}</span>
+      </div>
+      <span className="col-span-6 pl-9 text-body text-on-surface-muted sm:col-span-4 sm:pl-0">
+        {activity.summary}
+      </span>
+      <span className="col-span-6 text-right text-body tabular-nums text-on-surface-muted sm:col-span-3">
+        {activity.time}
+      </span>
+    </>
   );
 
-  return (
-    <main className="min-h-screen bg-slate-50 px-8 py-10">
-      <h1 className="mb-6 text-4xl font-bold text-slate-900">
-        Top Repositories
-      </h1>
+  const base = "grid grid-cols-12 items-center gap-x-3 gap-y-1 px-2 py-4";
 
-      <input
-        type="text"
-        placeholder="Search repositories..."
-        value={searchTerm}
-        onChange={(event) => setSearchTerm(event.target.value)}
-        className="mb-8 w-full max-w-md rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
-      />
-
-      {filteredRepositories.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          {filteredRepositories.map((repo) => (
-            <RepositoryCard
-              key={repo.name}
-              name={repo.name}
-              description={repo.description}
-              fileCount={repo.fileCount}
-              path={repo.path}
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="text-lg text-slate-500">
-          No repositories found.
-        </p>
-      )}
-    </main>
+  return activity.path ? (
+    <Link
+      to={activity.path}
+      className={`${base} transition-colors duration-150 hover:bg-surface/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary`}
+    >
+      {content}
+    </Link>
+  ) : (
+    <div className={base}>{content}</div>
   );
 }

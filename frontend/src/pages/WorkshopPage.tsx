@@ -1,92 +1,435 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import AppLayout from "../components/AppLayout";
+import Icon from "../components/Icon";
+import { currentWorkspace } from "../data/dashboard";
+import {
+  formatSize,
+  workshopItems,
+  workshopRepository,
+  type ItemType,
+  type RepositoryItem,
+} from "../data/workshop";
 
-import { useState } from "react";
-import { Link } from "react-router-dom";
+// UI only: New folder, Upload file and the row actions do nothing yet.
+// They will call the files API once it exists.
 
-type WorkshopFile = {
-  name: string;
-  version: number;
-  path?: string;
-};
+type Filter = "all" | ItemType;
 
-export const files: WorkshopFile[] = [
-  {
-    name: "Event Proposal.txt",
-    path: "/repositories/workshop/files/event-proposal",
-    version: 2,
-  },
-  {
-    name: "Agenda.pdf",
-    version: 1,
-  },
-];
+type MenuState = { item: RepositoryItem; top: number; left: number; trigger: HTMLButtonElement } | null;
+
+const MENU_WIDTH = 192;
+
+const buttonPrimary =
+  "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-label text-on-primary transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
+
+const buttonSecondary =
+  "inline-flex items-center justify-center gap-2 rounded-full border border-outline bg-surface px-4 py-2 text-label text-on-surface hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary";
+
+function iconFor(type: ItemType) {
+  if (type === "Folder") return { name: "folder", className: "text-primary", filled: true };
+  if (type === "PDF") return { name: "picture_as_pdf", className: "text-on-surface-muted", filled: false };
+  if (type === "PPTX") return { name: "slideshow", className: "text-on-surface-muted", filled: false };
+  return { name: "description", className: "text-on-canvas", filled: true };
+}
 
 export default function WorkshopPage() {
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [menu, setMenu] = useState<MenuState>(null);
 
-  const filteredFiles = files.filter((file) =>
-    file.name.toLowerCase().includes(searchTerm.toLowerCase())
+  const requestedFolder = searchParams.get("folder");
+  const currentFolder =
+    workshopItems.find((item) => item.id === requestedFolder && item.type === "Folder") ?? null;
+
+  // Folders from the repository root down to the open folder, for the breadcrumb.
+  const trail: RepositoryItem[] = [];
+  for (let folder = currentFolder; folder; ) {
+    trail.unshift(folder);
+    folder = workshopItems.find((item) => item.id === folder!.parentId) ?? null;
+  }
+
+  const locationName = currentFolder?.name ?? workshopRepository.name;
+  const locationLabel = [workshopRepository.name, ...trail.map((folder) => folder.name)].join(" / ");
+
+  const folderItems = workshopItems.filter((item) => item.parentId === (currentFolder?.id ?? null));
+  const fileTypes = Array.from(
+    new Set(workshopItems.filter((item) => item.type !== "Folder").map((item) => item.type))
   );
+  const filters: { value: Filter; label: string }[] = [
+    { value: "all", label: "All" },
+    ...fileTypes.map((type) => ({ value: type, label: type })),
+    { value: "Folder", label: "Folders" },
+  ];
+
+  const term = query.trim().toLowerCase();
+  const visibleItems = folderItems
+    .filter((item) => filter === "all" || item.type === filter)
+    .filter((item) => item.name.toLowerCase().includes(term))
+    .sort((a, b) => {
+      if ((a.type === "Folder") !== (b.type === "Folder")) return a.type === "Folder" ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+
+  function openFolder(id: string | null) {
+    setSearchParams(id ? { folder: id } : {});
+    clearFilters();
+  }
+
+  function clearFilters() {
+    setQuery("");
+    setFilter("all");
+  }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-8 py-10">
-      <Link to="/" className="text-blue-700 hover:underline">
-        ← Back to repositories
-      </Link>
-
-      <h1 className="mt-6 mb-2 text-4xl font-bold text-slate-900">
-        Workshop
-      </h1>
-
-      <p className="mb-6 text-lg text-slate-500">
-        Workshop File Explorer
-      </p>
-
-      <input
-        type="text"
-        placeholder="Search files..."
-        aria-label="Search files"
-        value={searchTerm}
-        onChange={(event) => setSearchTerm(event.target.value)}
-        className="mb-8 w-full max-w-md rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
-      />
-
-      {filteredFiles.length > 0 ? (
-        <div className="space-y-4">
-          {filteredFiles.map((file) => {
-            const content = (
-              <>
-                <h2 className="font-semibold text-slate-900">
-                  {file.name}
-                </h2>
-
-                <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-700">
-                  v{file.version}
-                </span>
-              </>
-            );
-            const className =
-              "flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
-
-            return file.path ? (
-              <Link
-                key={file.name}
-                to={file.path}
-                className={`${className} transition hover:border-blue-400 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-              >
-                {content}
+    <AppLayout>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 md:px-8">
+        <nav aria-label="Breadcrumb">
+          <ol className="flex flex-wrap items-center gap-2 text-body text-on-surface-muted">
+            <li>
+              <Link to="/" className="rounded px-1 hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+                {currentWorkspace.name}
               </Link>
-            ) : (
-              <div key={file.name} className={className}>
-                {content}
-              </div>
-            );
-          })}
+            </li>
+            <li aria-hidden="true">/</li>
+            <li className="px-1">Repositories</li>
+            <li aria-hidden="true">/</li>
+            <li>
+              {trail.length === 0 ? (
+                <span aria-current="page" className="px-1 font-medium text-on-surface">
+                  {workshopRepository.name}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openFolder(null)}
+                  className="rounded px-1 font-medium text-on-surface hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+                >
+                  {workshopRepository.name}
+                </button>
+              )}
+            </li>
+            {trail.map((folder, index) => (
+              <li key={folder.id} className="flex items-center gap-2">
+                <span aria-hidden="true">/</span>
+                {index === trail.length - 1 ? (
+                  <span aria-current="page" className="px-1 font-medium text-secondary">
+                    {folder.name}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openFolder(folder.id)}
+                    className="rounded px-1 hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+                  >
+                    {folder.name}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </nav>
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex items-center gap-3">
+              <Icon name={currentFolder ? "folder_open" : "folder"} filled className="text-[28px] text-primary" />
+              <h1 className="truncate font-display text-[28px] leading-9 text-on-canvas">{locationName}</h1>
+            </div>
+            <p className="text-body text-on-surface-muted">
+              {currentFolder ? `Folder in ${workshopRepository.name}` : workshopRepository.description}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-3">
+            <button type="button" className={buttonSecondary}>
+              <Icon name="create_new_folder" className="text-[18px]" />
+              New folder
+            </button>
+            <button type="button" className={buttonPrimary}>
+              <Icon name="upload_file" className="text-[18px]" />
+              Upload file
+            </button>
+          </div>
         </div>
-      ) : (
-        <p className="text-lg text-slate-500">
-          No files found
-        </p>
+
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="relative max-w-sm flex-1">
+            <Icon
+              name="search"
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-muted"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label={`Search in ${locationName}`}
+              placeholder={`Search in ${locationName}`}
+              className="w-full rounded-full border border-outline bg-surface-elevated py-2 pl-10 pr-4 text-body text-on-surface placeholder:text-on-surface-muted/70 focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+          </div>
+
+          <div role="group" aria-label="Filter by type" className="flex flex-wrap items-center gap-2">
+            {filters.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={filter === option.value}
+                onClick={() => setFilter(option.value)}
+                className={`rounded-full border px-3.5 py-1.5 text-label-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
+                  filter === option.value
+                    ? "border-secondary-border bg-secondary-container text-on-secondary-container"
+                    : "border-outline bg-surface text-on-surface-muted hover:text-on-surface"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {folderItems.length === 0 ? (
+          <EmptyState
+            icon="folder_open"
+            title={currentFolder ? "This folder is empty" : "This repository is empty"}
+            message={`Upload your first document to start tracking versions in ${locationLabel}.`}
+            action={
+              <button type="button" className={buttonPrimary}>
+                <Icon name="upload_file" className="text-[18px]" />
+                Upload a file
+              </button>
+            }
+          />
+        ) : visibleItems.length === 0 ? (
+          <EmptyState
+            icon="search_off"
+            title={`No matching files in ${locationName}`}
+            message="Try a different name or reset the filters."
+            action={
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="rounded-full border border-primary-border bg-primary-container px-5 py-2 text-label text-on-primary-container"
+              >
+                Clear search
+              </button>
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-outline bg-surface">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-outline text-label-md text-on-surface-muted">
+                  <th scope="col" className="px-4 py-3 font-medium">Name</th>
+                  <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Type</th>
+                  <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Size</th>
+                  <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Version</th>
+                  <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Updated by</th>
+                  <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Last updated</th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline">
+                {visibleItems.map((item) => (
+                  <ItemRow
+                    key={item.id}
+                    item={item}
+                    onOpenFolder={openFolder}
+                    onOpenMenu={(trigger) => {
+                      const rect = trigger.getBoundingClientRect();
+                      setMenu({
+                        item,
+                        trigger,
+                        top: rect.bottom + 4,
+                        left: Math.max(16, rect.right - MENU_WIDTH),
+                      });
+                    }}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </main>
+
+      {menu && (
+        <RowMenu menu={menu} onClose={() => setMenu(null)} />
       )}
-    </main>
+
+    </AppLayout>
+  );
+}
+
+function ItemRow({
+  item,
+  onOpenFolder,
+  onOpenMenu,
+}: {
+  item: RepositoryItem;
+  onOpenFolder: (id: string) => void;
+  onOpenMenu: (trigger: HTMLButtonElement) => void;
+}) {
+  const icon = iconFor(item.type);
+  const nameContent = (
+    <>
+      <Icon name={icon.name} filled={icon.filled} className={`shrink-0 text-[20px] ${icon.className}`} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-body font-medium text-on-surface group-hover:text-primary">
+          {item.name}
+        </span>
+        <span className="text-label-sm text-on-surface-muted sm:hidden">
+          {item.type === "Folder"
+            ? "Folder"
+            : `v${item.version ?? 1} · ${formatSize(item.sizeBytes)}`}{" "}
+          · {item.updatedAt}
+        </span>
+      </span>
+    </>
+  );
+  const nameClass =
+    "group flex min-w-0 items-center gap-3 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary";
+
+  return (
+    <tr className="transition-colors duration-150 hover:bg-surface-elevated/70">
+      <td className="w-full max-w-0 px-4 py-3.5 sm:w-auto sm:max-w-none">
+        {item.type === "Folder" ? (
+          <button type="button" onClick={() => onOpenFolder(item.id)} className={nameClass}>
+            {nameContent}
+          </button>
+        ) : item.path ? (
+          <Link to={item.path} className={nameClass}>
+            {nameContent}
+          </Link>
+        ) : (
+          <span className="flex min-w-0 items-center gap-3">{nameContent}</span>
+        )}
+      </td>
+      <td className="hidden px-4 py-3.5 text-label-md text-on-surface-muted sm:table-cell">
+        {item.type === "Folder" ? "Folder" : item.type}
+      </td>
+      <td className="hidden px-4 py-3.5 text-body tabular-nums text-on-surface-muted md:table-cell">
+        {formatSize(item.sizeBytes)}
+      </td>
+      <td className="hidden px-4 py-3.5 sm:table-cell">
+        {item.version === undefined ? (
+          <span className="text-on-surface-muted">—</span>
+        ) : (
+          <span className="whitespace-nowrap rounded-full border border-secondary-border bg-secondary-container px-2.5 py-0.5 font-mono text-mono-sm text-on-secondary-container">
+            v{item.version}
+          </span>
+        )}
+      </td>
+      <td className="hidden px-4 py-3.5 text-body text-on-surface-muted lg:table-cell">{item.updatedBy}</td>
+      <td className="hidden whitespace-nowrap px-4 py-3.5 text-body tabular-nums text-on-surface-muted sm:table-cell">
+        {item.updatedAt}
+      </td>
+      <td className="px-2 py-3.5 text-right sm:px-4">
+        <button
+          type="button"
+          aria-label={`More actions for ${item.name}`}
+          aria-haspopup="menu"
+          onClick={(event) => onOpenMenu(event.currentTarget)}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-on-surface-muted hover:bg-surface-elevated hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+        >
+          <Icon name="more_horiz" className="text-[20px]" />
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function RowMenu({
+  menu,
+  onClose,
+}: {
+  menu: NonNullable<MenuState>;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
+
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (!ref.current?.contains(target) && !menu.trigger.contains(target)) onClose();
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+        menu.trigger.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onClose);
+    window.addEventListener("scroll", onClose, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onClose);
+      window.removeEventListener("scroll", onClose, true);
+    };
+    // onClose only clears the menu, so a stale copy is fine.
+  }, [menu]);
+
+  const itemClass =
+    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-body text-on-surface hover:bg-surface focus-visible:bg-surface focus-visible:outline-none";
+
+
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      aria-label={`Actions for ${menu.item.name}`}
+      style={{ top: menu.top, left: menu.left, width: MENU_WIDTH }}
+      className="fixed z-50 rounded-2xl border border-outline bg-surface-elevated p-1.5 shadow-lg"
+    >
+      {menu.item.type !== "Folder" && (
+        <button type="button" role="menuitem" onClick={onClose} className={itemClass}>
+          <Icon name="download" className="text-[18px] text-on-surface-muted" />
+          Download
+        </button>
+      )}
+      <button type="button" role="menuitem" onClick={onClose} className={itemClass}>
+        <Icon name="edit" className="text-[18px] text-on-surface-muted" />
+        Rename
+      </button>
+      <div className="my-1 border-t border-outline" />
+      <button
+        type="button"
+        role="menuitem"
+        onClick={onClose}
+        className={`${itemClass} text-danger hover:bg-danger-container/50 focus-visible:bg-danger-container/50`}
+      >
+        <Icon name="delete" className="text-[18px]" />
+        Delete
+      </button>
+    </div>
+  );
+}
+
+function EmptyState({
+  icon,
+  title,
+  message,
+  action,
+}: {
+  icon: string;
+  title: string;
+  message: string;
+  action: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-outline bg-surface p-10 text-center">
+      <Icon name={icon} className="text-[36px] text-on-surface-muted" />
+      <h2 className="font-body text-lg font-semibold text-on-surface">{title}</h2>
+      <p className="max-w-md text-body text-on-surface-muted">{message}</p>
+      <div className="mt-2">{action}</div>
+    </div>
   );
 }

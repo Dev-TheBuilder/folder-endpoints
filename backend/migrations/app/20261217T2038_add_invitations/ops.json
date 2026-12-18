@@ -1,0 +1,299 @@
+[
+  {
+    "id": "table.invitations",
+    "label": "Create table \"invitations\"",
+    "summary": "Creates table \"invitations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "invitations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"invitations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"invitations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"invitations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"invitations\"",
+        "sql": "CREATE TABLE \"public\".\"invitations\" (\n  \"accepted_at\" timestamp(3),\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"email\" text NOT NULL,\n  \"expires_at\" timestamp(3) NOT NULL,\n  \"id\" text NOT NULL,\n  \"inviter_id\" text NOT NULL,\n  \"revoked_at\" timestamp(3),\n  \"role\" \"WorkspaceRole\" NOT NULL,\n  \"token_hash\" text NOT NULL,\n  \"workspace_id\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"invitations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"invitations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"invitations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.invitations.invitations_inviter_id_idx",
+    "label": "Create index \"invitations_inviter_id_idx\" on \"invitations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "invitations_inviter_id_idx",
+        "table": "invitations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"invitations_inviter_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"invitations_inviter_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"invitations_inviter_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"invitations_inviter_id_idx\"",
+        "sql": "CREATE INDEX \"invitations_inviter_id_idx\" ON \"public\".\"invitations\" (\"inviter_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"invitations_inviter_id_idx\" exists on \"invitations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"invitations_inviter_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"invitations\"",
+          "btree",
+          "[\"inviter_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.invitations.invitations_token_hash_key",
+    "label": "Create index \"invitations_token_hash_key\" on \"invitations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "invitations_token_hash_key",
+        "table": "invitations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"invitations_token_hash_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"invitations_token_hash_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"invitations_token_hash_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"invitations_token_hash_key\"",
+        "sql": "CREATE UNIQUE INDEX \"invitations_token_hash_key\" ON \"public\".\"invitations\" (\"token_hash\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"invitations_token_hash_key\" exists on \"invitations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"invitations_token_hash_key\"",
+          "i",
+          "I",
+          "\"public\".\"invitations\"",
+          "btree",
+          "[\"token_hash\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.invitations.invitations_workspace_id_email_idx",
+    "label": "Create index \"invitations_workspace_id_email_idx\" on \"invitations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "invitations_workspace_id_email_idx",
+        "table": "invitations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"invitations_workspace_id_email_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"invitations_workspace_id_email_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"invitations_workspace_id_email_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"invitations_workspace_id_email_idx\"",
+        "sql": "CREATE INDEX \"invitations_workspace_id_email_idx\" ON \"public\".\"invitations\" (\"workspace_id\", \"email\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"invitations_workspace_id_email_idx\" exists on \"invitations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"invitations_workspace_id_email_idx\"",
+          "i",
+          "I",
+          "\"public\".\"invitations\"",
+          "btree",
+          "[\"workspace_id\",\"email\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.invitations.invitations_workspace_id_fkey",
+    "label": "Add foreign key \"invitations_workspace_id_fkey\" on \"invitations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "invitations_workspace_id_fkey",
+        "table": "invitations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"invitations_workspace_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "invitations_workspace_id_fkey",
+          "public",
+          "\"public\".\"invitations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"invitations_workspace_id_fkey\" on \"invitations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"invitations_workspace_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"invitations\"\nADD CONSTRAINT \"invitations_workspace_id_fkey\"\nFOREIGN KEY (\"workspace_id\")\nREFERENCES \"public\".\"workspaces\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"invitations_workspace_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "invitations_workspace_id_fkey",
+          "public",
+          "\"public\".\"invitations\"",
+          "f",
+          "[\"workspace_id\"]",
+          "\"public\".\"workspaces\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.invitations.invitations_inviter_id_fkey",
+    "label": "Add foreign key \"invitations_inviter_id_fkey\" on \"invitations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "invitations_inviter_id_fkey",
+        "table": "invitations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"invitations_inviter_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "invitations_inviter_id_fkey",
+          "public",
+          "\"public\".\"invitations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"invitations_inviter_id_fkey\" on \"invitations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"invitations_inviter_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"invitations\"\nADD CONSTRAINT \"invitations_inviter_id_fkey\"\nFOREIGN KEY (\"inviter_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"invitations_inviter_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "invitations_inviter_id_fkey",
+          "public",
+          "\"public\".\"invitations\"",
+          "f",
+          "[\"inviter_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  }
+]

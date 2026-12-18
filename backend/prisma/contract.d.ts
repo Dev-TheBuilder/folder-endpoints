@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'2c5b3e9b7448d663287a69622592b6c464c30ca1b4f29e1c98167b9e61319a9d'>;
+  StorageHashBase<'16b4511c3f271f576213802cf969ba93f499070bca2a4fbbf574869a6d0520eb'>;
 export type ExecutionHash =
-  ExecutionHashBase<'2df661f0f1b6c2c339cf232db301b2209982a751ab397fcec4452d04222aef7e'>;
+  ExecutionHashBase<'5a4d01c16589739079d19a46b60e3a7556626d24a715e8e191404f77daad05a1'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -293,6 +293,12 @@ type FieldTypeOverrides = {
             | 'ROLE_CHANGE';
         };
       };
+      readonly Invitation: {
+        readonly role: {
+          readonly output: 'OWNER' | 'EDITOR' | 'VIEWER';
+          readonly input: 'OWNER' | 'EDITOR' | 'VIEWER';
+        };
+      };
       readonly WorkspaceMember: {
         readonly role: {
           readonly output: 'OWNER' | 'EDITOR' | 'VIEWER';
@@ -338,6 +344,12 @@ type ColumnTypeOverrides = {
           | 'MEMBER_ADD'
           | 'MEMBER_REMOVE'
           | 'ROLE_CHANGE';
+      };
+    };
+    readonly invitations: {
+      readonly role: {
+        readonly output: 'OWNER' | 'EDITOR' | 'VIEWER';
+        readonly input: 'OWNER' | 'EDITOR' | 'VIEWER';
       };
     };
     readonly workspace_members: {
@@ -418,6 +430,21 @@ export namespace Models {
     subFolders: public_Folder[];
     readonly [RelationKeys]?: 'files' | 'parentFolder' | 'repository' | 'subFolders';
   };
+  export type public_Invitation = {
+    acceptedAt: FieldOutputTypes['public']['Invitation']['acceptedAt'];
+    createdAt: FieldOutputTypes['public']['Invitation']['createdAt'];
+    email: FieldOutputTypes['public']['Invitation']['email'];
+    expiresAt: FieldOutputTypes['public']['Invitation']['expiresAt'];
+    id: FieldOutputTypes['public']['Invitation']['id'];
+    inviterId: FieldOutputTypes['public']['Invitation']['inviterId'];
+    revokedAt: FieldOutputTypes['public']['Invitation']['revokedAt'];
+    role: FieldOutputTypes['public']['Invitation']['role'];
+    tokenHash: FieldOutputTypes['public']['Invitation']['tokenHash'];
+    workspaceId: FieldOutputTypes['public']['Invitation']['workspaceId'];
+    inviter: public_User;
+    workspace: public_Workspace;
+    readonly [RelationKeys]?: 'inviter' | 'workspace';
+  };
   export type public_Repository = {
     createdAt: FieldOutputTypes['public']['Repository']['createdAt'];
     description: FieldOutputTypes['public']['Repository']['description'];
@@ -448,10 +475,16 @@ export namespace Models {
     activities: public_ActivityLog[];
     memberships: public_WorkspaceMember[];
     ownedWorkspaces: public_Workspace[];
+    sentInvitations: public_Invitation[];
     sessions: public_Session[];
     uploadedFiles: public_FileVersion[];
     readonly [RelationKeys]?:
-      'activities' | 'memberships' | 'ownedWorkspaces' | 'sessions' | 'uploadedFiles';
+      | 'activities'
+      | 'memberships'
+      | 'ownedWorkspaces'
+      | 'sentInvitations'
+      | 'sessions'
+      | 'uploadedFiles';
   };
   export type public_Workspace = {
     createdAt: FieldOutputTypes['public']['Workspace']['createdAt'];
@@ -459,10 +492,11 @@ export namespace Models {
     name: FieldOutputTypes['public']['Workspace']['name'];
     ownerId: FieldOutputTypes['public']['Workspace']['ownerId'];
     activities: public_ActivityLog[];
+    invitations: public_Invitation[];
     members: public_WorkspaceMember[];
     owner: public_User;
     repositories: public_Repository[];
-    readonly [RelationKeys]?: 'activities' | 'members' | 'owner' | 'repositories';
+    readonly [RelationKeys]?: 'activities' | 'invitations' | 'members' | 'owner' | 'repositories';
   };
   export type public_WorkspaceMember = {
     joinedAt: FieldOutputTypes['public']['WorkspaceMember']['joinedAt'];
@@ -481,6 +515,7 @@ export declare const models: {
     File: Models.public_File;
     FileVersion: Models.public_FileVersion;
     Folder: Models.public_Folder;
+    Invitation: Models.public_Invitation;
     Repository: Models.public_Repository;
     Session: Models.public_Session;
     User: Models.public_User;
@@ -849,6 +884,121 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly invitations: {
+              columns: {
+                readonly accepted_at: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly expires_at: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly inviter_id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly revoked_at: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly role: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly typeName: 'WorkspaceRole' };
+                  readonly many: false;
+                };
+                readonly token_hash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly workspace_id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'invitations_inviter_id_idx';
+                  readonly columns: readonly ['inviter_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'invitations_token_hash_key';
+                  readonly columns: readonly ['token_hash'];
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'invitations_workspace_id_email_idx';
+                  readonly columns: readonly ['workspace_id', 'email'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'invitations';
+                    readonly columns: readonly ['workspace_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'workspaces';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'invitations';
+                    readonly columns: readonly ['inviter_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly repositories: {
               columns: {
                 readonly created_at: {
@@ -1175,6 +1325,10 @@ type ContractBase = Omit<
     };
     readonly files: { readonly namespace: 'public' & NamespaceId; readonly model: 'File' };
     readonly folders: { readonly namespace: 'public' & NamespaceId; readonly model: 'Folder' };
+    readonly invitations: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Invitation';
+    };
     readonly repositories: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Repository';
@@ -1545,6 +1699,109 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Invitation: {
+            readonly fields: {
+              readonly acceptedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly email: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly expiresAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly inviterId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly revokedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly role: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'WorkspaceRole' };
+                };
+              };
+              readonly tokenHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly workspaceId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly inviter: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['inviterId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly workspace: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Workspace';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['workspaceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'invitations';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly acceptedAt: { readonly column: 'accepted_at' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly email: { readonly column: 'email' };
+                readonly expiresAt: { readonly column: 'expires_at' };
+                readonly id: { readonly column: 'id' };
+                readonly inviterId: { readonly column: 'inviter_id' };
+                readonly revokedAt: { readonly column: 'revoked_at' };
+                readonly role: { readonly column: 'role' };
+                readonly tokenHash: { readonly column: 'token_hash' };
+                readonly workspaceId: { readonly column: 'workspace_id' };
+              };
+            };
+          };
           readonly Repository: {
             readonly fields: {
               readonly createdAt: {
@@ -1741,6 +1998,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['ownerId'];
                 };
               };
+              readonly sentInvitations: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Invitation';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['inviterId'];
+                };
+              };
               readonly sessions: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1804,6 +2072,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'ActivityLog';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['workspaceId'];
+                };
+              };
+              readonly invitations: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Invitation';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -2027,6 +2306,26 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'folders';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'invitations';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'invitations';
             readonly field: 'id';
             readonly namespace: 'public';
           };

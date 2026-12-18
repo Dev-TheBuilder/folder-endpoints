@@ -4,11 +4,21 @@ import Icon from "./Icon";
 import GlobalSearch from "./GlobalSearch";
 import { currentUser, currentWorkspace, notifications } from "../data/dashboard";
 
-const navItems = [
+type NavItem = {
+  label: string;
+  icon: string;
+  to?: string;
+  /** Pages under this prefix highlight the item even if it has no link yet. */
+  activePrefix?: string;
+};
+
+const navItems: NavItem[] = [
   { label: "Overview", icon: "home", to: "/" },
-  { label: "Repositories", icon: "folder" },
+  { label: "Repositories", icon: "folder", activePrefix: "/repositories" },
   { label: "Activity", icon: "monitoring" },
 ];
+
+const activeNavClass = "border-secondary-border bg-secondary-container text-on-secondary-container";
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary";
@@ -86,7 +96,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   className={({ isActive }) =>
                     `flex items-center gap-3 rounded-full border px-4 py-2.5 text-label transition-colors duration-150 ${focusRing} ${
                       isActive
-                        ? "border-secondary-border bg-secondary-container text-on-secondary-container"
+                        ? activeNavClass
                         : "border-transparent text-on-surface-muted hover:bg-surface-elevated hover:text-on-surface"
                     }`
                   }
@@ -94,6 +104,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <Icon name={item.icon} className="text-[20px] text-secondary" />
                   {item.label}
                 </NavLink>
+              ) : item.activePrefix && location.pathname.startsWith(item.activePrefix) ? (
+                <span
+                  key={item.label}
+                  aria-current="page"
+                  className={`flex items-center gap-3 rounded-full border px-4 py-2.5 text-label ${activeNavClass}`}
+                >
+                  <Icon name={item.icon} className="text-[20px] text-secondary" />
+                  {item.label}
+                </span>
               ) : (
                 <span
                   key={item.label}

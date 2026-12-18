@@ -1,5 +1,5 @@
 // Mock data for the dashboard until it is wired to the backend.
-import { files } from "../pages/WorkshopPage";
+import { files } from "./workshop";
 import { versions } from "../components/VersionHistory";
 
 export const currentUser = {
@@ -35,7 +35,7 @@ export type SearchDocument = {
 export const documents: SearchDocument[] = files.map((file) => ({
   name: file.name,
   repository: "Workshop",
-  version: file.version,
+  version: file.version ?? 1,
   path: file.path,
 }));
 

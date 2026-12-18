@@ -1,0 +1,192 @@
+import { createHash, randomBytes } from "node:crypto";
+import { db } from "../config/database.js";
+import type { CreateInvitationInput } from "../validators/invitation.validator.js";
+
+const INVITATION_DURATION_MS = 3 * 24 * 60 * 60 * 1000;
+
+export class WorkspaceNotFoundError extends Error {}
+export class NotWorkspaceOwnerError extends Error {}
+export class InvitationNotFoundError extends Error {}
+export class InvitationNotPendingError extends Error {}
+export class InvitationEmailMismatchError extends Error {}
+export class AlreadyWorkspaceMemberError extends Error {}
+
+export async function createInvitation(
+  workspaceId: string,
+  inviterId: string,
+  input: CreateInvitationInput
+) {
+  const workspace = await db.orm.public.Workspace
+    .where({ id: workspaceId })
+    .first();
+
+  if (!workspace) {
+    throw new WorkspaceNotFoundError("Workspace not found");
+  }
+
+  if (workspace.ownerId !== inviterId) {
+    throw new NotWorkspaceOwnerError("Only the workspace owner can invite members");
+  }
+
+  const token = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const expiresAt = new Date(Date.now() + INVITATION_DURATION_MS);
+
+  const invitation = await db.orm.public.Invitation.create({
+    workspaceId,
+    email: input.email,
+    role: input.role,
+    tokenHash,
+    inviterId,
+    expiresAt,
+    acceptedAt: null,
+    revokedAt: null,
+  });
+
+  return {
+    invitation: {
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      expiresAt: invitation.expiresAt,
+    },
+    workspaceName: workspace.name,
+    token,
+  };
+}
+
+export async function listPendingInvitations(
+  workspaceId: string,
+  requesterId: string
+) {
+  const workspace = await db.orm.public.Workspace
+    .where({ id: workspaceId })
+    .first();
+
+  if (!workspace) {
+    throw new WorkspaceNotFoundError("Workspace not found");
+  }
+
+  if (workspace.ownerId !== requesterId) {
+    throw new NotWorkspaceOwnerError(
+      "Only the workspace owner can view invitations"
+    );
+  }
+
+  const invitations = await db.orm.public.Invitation
+    .where({ workspaceId, acceptedAt: null, revokedAt: null })
+    .all();
+
+  return invitations
+    .filter((invitation) => new Date(invitation.expiresAt).getTime() > Date.now())
+    .map((invitation) => ({
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      createdAt: invitation.createdAt,
+      expiresAt: invitation.expiresAt,
+    }));
+}
+
+export async function revokeInvitation(
+  workspaceId: string,
+  invitationId: string,
+  requesterId: string
+): Promise<void> {
+  const workspace = await db.orm.public.Workspace
+    .where({ id: workspaceId })
+    .first();
+
+  if (!workspace) {
+    throw new WorkspaceNotFoundError("Workspace not found");
+  }
+
+  if (workspace.ownerId !== requesterId) {
+    throw new NotWorkspaceOwnerError(
+      "Only the workspace owner can revoke invitations"
+    );
+  }
+
+  const invitation = await db.orm.public.Invitation
+    .where({ id: invitationId, workspaceId })
+    .first();
+
+  if (!invitation) {
+    throw new InvitationNotFoundError("Invitation not found");
+  }
+
+  const isPending =
+    invitation.acceptedAt === null &&
+    invitation.revokedAt === null &&
+    new Date(invitation.expiresAt).getTime() > Date.now();
+
+  if (!isPending) {
+    throw new InvitationNotPendingError("Invitation is not pending");
+  }
+
+  await db.orm.public.Invitation
+    .where({ id: invitationId, workspaceId })
+    .updateAll({ revokedAt: new Date() });
+}
+
+export async function acceptInvitation(
+  token: string,
+  userId: string,
+  userEmail: string
+) {
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+
+  return db.transaction(async (tx) => {
+    const invitation = await tx.orm.public.Invitation
+      .where({ tokenHash })
+      .forUpdate()
+      .first();
+
+    if (!invitation) {
+      throw new InvitationNotFoundError("Invitation not found");
+    }
+
+    const isPending =
+      invitation.acceptedAt === null &&
+      invitation.revokedAt === null &&
+      new Date(invitation.expiresAt).getTime() > Date.now();
+
+    if (!isPending) {
+      throw new InvitationNotPendingError("Invitation is not pending");
+    }
+
+    if (invitation.email !== userEmail.trim().toLowerCase()) {
+      throw new InvitationEmailMismatchError(
+        "This invitation belongs to a different email address"
+      );
+    }
+
+    const existingMembership = await tx.orm.public.WorkspaceMember
+      .where({
+        workspaceId: invitation.workspaceId,
+        userId,
+      })
+      .first();
+
+    if (existingMembership) {
+      throw new AlreadyWorkspaceMemberError(
+        "User is already a workspace member"
+      );
+    }
+
+    await tx.orm.public.WorkspaceMember.create({
+      workspaceId: invitation.workspaceId,
+      userId,
+      role: invitation.role,
+    });
+
+    await tx.orm.public.Invitation
+      .where({ id: invitation.id })
+      .updateAll({ acceptedAt: new Date() });
+
+    return {
+      workspaceId: invitation.workspaceId,
+      role: invitation.role,
+    };
+  });
+}

@@ -1,4 +1,4 @@
-import { db } from "../../prisma/db.js";
+import { db } from "../config/database.js";
 
 export type MemberRole = "OWNER" | "EDITOR" | "VIEWER";
 export type EditableRole = "EDITOR" | "VIEWER";

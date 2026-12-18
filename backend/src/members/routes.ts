@@ -1,18 +1,6 @@
-import { Router, type RequestHandler } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import { membershipService, MembershipError } from "./service.js";
-
-// Peeyush's session middleware must set req.user = { id: ... } after verification.
-// Never populate this value from a client-supplied header or request body.
-export const requireAuthenticatedUser: RequestHandler = (req, res, next) => {
-  const user = (req as typeof req & { user?: { id?: unknown } }).user;
-  if (!user || typeof user.id !== "string" || user.id.length === 0) {
-    res.status(401).json({ error: { code: "UNAUTHENTICATED", message: "Authentication required" } });
-    return;
-  }
-  res.locals.userId = user.id;
-  next();
-};
 
 const roleBody = z.object({ role: z.enum(["EDITOR", "VIEWER"]) }).strict();
 const workspaceId = (req: import("express").Request): string => {
@@ -21,7 +9,14 @@ const workspaceId = (req: import("express").Request): string => {
   return id;
 };
 export const membershipRouter = Router({ mergeParams: true });
-membershipRouter.use(requireAuthenticatedUser);
+membershipRouter.use((req, res, next) => {
+  if (!req.user?.id) {
+    res.status(401).json({ error: { code: "UNAUTHENTICATED", message: "Authentication required" } });
+    return;
+  }
+  res.locals.userId = req.user.id;
+  next();
+});
 
 membershipRouter.get("/", async (req, res) => {
   const members = await membershipService.list(workspaceId(req), res.locals.userId as string);
@@ -49,10 +44,5 @@ export const membershipErrorHandler: import("express").ErrorRequestHandler = (er
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
     return;
   }
-  if (err instanceof SyntaxError && "status" in err && err.status === 400) {
-    res.status(400).json({ error: { code: "INVALID_JSON", message: "Invalid JSON body" } });
-    return;
-  }
-  console.error(err);
-  res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Internal server error" } });
+  next(err);
 };

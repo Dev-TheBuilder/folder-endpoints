@@ -8,6 +8,8 @@ import { errorHandler } from "./middleware/error.middleware.js";
 import { csrfProtection } from "./middleware/csrf.middleware.js";
 import { requireAuth } from "./middleware/auth.middleware.js";
 import { membershipRouter, membershipErrorHandler } from "./members/routes.js";
+import comparisonRoutes from "./routes/comparison.routes.js";
+import versionRoutes, { versionErrorHandler } from "./versions/routes.js";
 
 const app = express();
 
@@ -33,8 +35,11 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1", workspaceRoutes);
 app.use("/api/v1", invitationRoutes);
 app.use("/api/v1/workspaces/:workspaceId/members", requireAuth, membershipRouter);
+app.use("/api/v1", comparisonRoutes);
+app.use("/api/v1", versionRoutes);
 
 app.use(membershipErrorHandler);
+app.use(versionErrorHandler);
 app.use(errorHandler);
 
 export default app;

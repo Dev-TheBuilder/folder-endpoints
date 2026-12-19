@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info:
+  title: DocStack version comparison API
+  version: 0.1.0
+  description: Compare two saved TXT versions of a file.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /files/{fileId}/compare:
+    get:
+      summary: Compare two saved TXT versions
+      operationId: compareFileVersions
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: from
+          in: query
+          required: true
+          description: ID of the source version
+          schema: { type: string }
+        - name: to
+          in: query
+          required: true
+          description: ID of the target version
+          schema: { type: string }
+      responses:
+        '200':
+          description: Line-level comparison
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, result]
+                properties:
+                  ok: { type: boolean, enum: [true] }
+                  result:
+                    type: object
+                    required: [unchanged, removed, added, changes, minimal]
+                    properties:
+                      unchanged: { type: array, items: { type: string } }
+                      removed: { type: array, items: { type: string } }
+                      added: { type: array, items: { type: string } }
+                      changes:
+                        type: array
+                        items:
+                          type: object
+                          required: [type, line]
+                          properties:
+                            type: { type: string, enum: [unchanged, removed, added] }
+                            line: { type: string }
+                            fromLine: { type: integer, minimum: 1 }
+                            toLine: { type: integer, minimum: 1 }
+                      minimal:
+                        type: boolean
+                        description: False when the bounded search returned a coarse edit sequence.
+        '400':
+          description: Missing query values or versions belong to another file
+        '401': { description: Missing or invalid session }
+        '403': { description: User is not a member of the file's workspace }
+        '404': { description: File or version not found }
+        '415': { description: One or both versions are not TXT }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: docstack_session

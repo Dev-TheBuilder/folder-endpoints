@@ -1,0 +1,213 @@
+openapi: 3.0.3
+info:
+  title: DocStack version management API
+  version: 0.1.0
+  license: { name: MIT, url: 'https://opensource.org/license/mit' }
+  description: |
+    Local development version management. Send the session cookie on every request.
+    State-changing requests must include the configured Origin header. File sizes
+    are decimal strings. Paths and contracts should be reviewed with frontend.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /repositories/{repositoryId}/files:
+    parameters:
+      - $ref: '#/components/parameters/RepositoryId'
+    post:
+      summary: Upload a new file and create version 1
+      operationId: createInitialFile
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                folderId: { type: string }
+                changeNote: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: New logical file and version 1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [file, version]
+                properties:
+                  file: { $ref: '#/components/schemas/File' }
+                  version: { $ref: '#/components/schemas/Version' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/Unsupported' }
+  /files/{fileId}:
+    parameters: [{ $ref: '#/components/parameters/FileId' }]
+    get:
+      summary: Get file details including currentVersionId
+      operationId: getFile
+      responses:
+        '200':
+          description: File metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /files/{fileId}/versions:
+    parameters: [{ $ref: '#/components/parameters/FileId' }]
+    get:
+      summary: List versions, newest first
+      operationId: listVersions
+      responses:
+        '200':
+          description: Version history
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Version' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      summary: Upload an updated version
+      operationId: uploadVersion
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, baseVersionId]
+              properties:
+                file: { type: string, format: binary }
+                baseVersionId: { type: string, description: Current version ID when editing began }
+                changeNote: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: New version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/Unsupported' }
+  /versions/{versionId}:
+    parameters: [{ $ref: '#/components/parameters/VersionId' }]
+    get:
+      summary: Get a version's metadata by ID
+      operationId: getVersion
+      responses:
+        '200':
+          description: Version metadata; does not expose the storage key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /versions/{versionId}/download:
+    parameters: [{ $ref: '#/components/parameters/VersionId' }]
+    get:
+      summary: Download a specific version
+      operationId: downloadVersion
+      responses:
+        '200':
+          description: File contents as an attachment
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+            text/plain:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.presentationml.presentation:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /versions/{versionId}/restore:
+    parameters: [{ $ref: '#/components/parameters/VersionId' }]
+    post:
+      summary: Restore an old version as a new version
+      operationId: restoreVersion
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseVersionId]
+              properties:
+                baseVersionId: { type: string }
+                changeNote: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: The new restored version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: docstack_session }
+  parameters:
+    RepositoryId: { name: repositoryId, in: path, required: true, schema: { type: string } }
+    FileId: { name: fileId, in: path, required: true, schema: { type: string } }
+    VersionId: { name: versionId, in: path, required: true, schema: { type: string } }
+    Origin: { name: Origin, in: header, required: true, schema: { type: string }, description: Must match FRONTEND_ORIGIN }
+  schemas:
+    File:
+      type: object
+      required: [id, name, repositoryId, folderId, currentVersionId]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        repositoryId: { type: string }
+        folderId: { type: string, nullable: true }
+        currentVersionId: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time }
+    Version:
+      type: object
+      required: [id, fileId, versionNumber, mimeType, sizeBytes, changeNote, uploadedById, uploader, createdAt]
+      properties:
+        id: { type: string }
+        fileId: { type: string }
+        versionNumber: { type: integer }
+        mimeType: { type: string }
+        sizeBytes: { type: string, description: Decimal byte count }
+        changeNote: { type: string, nullable: true }
+        uploadedById: { type: string }
+        uploader:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        createdAt: { type: string, format: date-time }
+  responses:
+    BadRequest: { description: Missing or invalid request fields }
+    Unauthorized: { description: Missing or invalid session }
+    Forbidden: { description: Missing workspace permission or invalid origin }
+    NotFound: { description: 'File, version, or repository not found' }
+    Conflict: { description: The baseVersionId is stale; response includes currentVersionId when available }
+    TooLarge: { description: File exceeds 10 MiB }
+    Unsupported: { description: File type or signature is not supported }

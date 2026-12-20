@@ -36,7 +36,6 @@ export function errorHandler(
     return;
   }
 
-    // Handle missing repositories and parent folders.
   if (
     error instanceof RepositoryNotFoundError ||
     error instanceof ParentFolderNotFoundError
@@ -47,7 +46,6 @@ export function errorHandler(
     return;
   }
 
-  // Handle workspace membership and folder permission errors.
   if (
     error instanceof NotRepositoryMemberError ||
     error instanceof FolderPermissionError

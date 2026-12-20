@@ -8,6 +8,7 @@ import { errorHandler } from "./middleware/error.middleware.js";
 import { csrfProtection } from "./middleware/csrf.middleware.js";
 import { requireAuth } from "./middleware/auth.middleware.js";
 import { membershipRouter, membershipErrorHandler } from "./members/routes.js";
+import folderRoutes from "./routes/folder.routes.js";
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1", workspaceRoutes);
+app.use("/api/v1", folderRoutes);
 app.use("/api/v1", invitationRoutes);
 app.use("/api/v1/workspaces/:workspaceId/members", requireAuth, membershipRouter);
 
